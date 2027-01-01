@@ -119,6 +119,9 @@ class WaterdropSerialRo : public WaterdropSerial {
 
   WaterdropSerialRo();
   void dump_config() override;
+  bool has_fault() const { return last_error_ != 0; }
+  bool is_running() const;
+  bool has_filter_warning() const;
 
   void set_filter_sensors(filter::Type filter, filter::Sensors sensors);
   void set_tds_sensor(sensor::Sensor *sensor);
@@ -158,6 +161,8 @@ class WaterdropSerialRo : public WaterdropSerial {
 #endif
 
   uint8_t request_slot_ = 0;
+  uint8_t last_error_ = 0;
+  uint32_t last_state_ms_ = 0;
   std::array<filter::Filter, static_cast<size_t>(filter::Type::COUNT_)> filters_{};
   sensor::Sensor *tds_sensor_ = nullptr;
   sensor::Sensor *air_temperature_sensor_ = nullptr;

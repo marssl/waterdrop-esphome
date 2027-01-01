@@ -1,8 +1,10 @@
-#include <cxxflags.inc>
+#include "esphome/components/cxxflags/cxxflags.h"
 #include "waterdrop_serial_faucet.h"
 
 #include "esphome/components/waterdrop_serial/message.h"
 #include "esphome/core/log.h"
+
+#include <algorithm>
 
 namespace esphome::waterdrop_serial::faucet {
 
@@ -66,28 +68,33 @@ void WaterdropSerialFaucet::dump_config() {
 }
 
 void WaterdropSerialFaucet::handle_frame(const frame::Frame &frame) {
-  ESP_LOGD(TAG, "RX %s", frame.to_string().c_str());
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_DEBUG
+  char text[frame::Frame::TEXT_SIZE];
+  ESP_LOGD(TAG, "RX %s", (frame.format(text), text));
+#endif
   if (frame.command != frame::Command::COMMAND_22) {
     ESP_LOGW(TAG, "Unexpected request: %02X", static_cast<uint8_t>(frame.command));
     return;
   }
-  if (frame.payload_length != 8) {
+  if (frame.payload_length != sizeof(message::Message22Request)) {
     ESP_LOGW(TAG, "Invalid request length: %d", frame.payload_length);
     return;
   }
 
   const auto& request = frame.as<message::Message22Request>();
   auto slot = request.slot;
-  auto response = c22_data_.find(slot);
+  auto response = std::find_if(c22_data_.begin(), c22_data_.end(),
+      [slot](const auto &candidate) { return candidate.tag() == slot; });
   if (response == c22_data_.end()) {
     ESP_LOGW(TAG, "Unknown page requested: %02X", static_cast<uint8_t>(slot));
     return;
   }
-  send_message(response->second);
+  send_message(*response);
   ensure_frame_separation_();
   if (slot == message::Message22Slot::SLOT_03) {
-    auto &slot03 = response->second.get<message::Message22Slot03>();
+    auto slot03 = response->get<message::Message22Slot03>();
     slot03.tds++;
+    *response = slot03;
   }
 }
 

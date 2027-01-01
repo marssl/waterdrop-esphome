@@ -1,0 +1,10 @@
+substitutions:
+  status_led_color_order: RGB
+
+esp32:
+  board: esp32-s3-devkitc1-n4r2
+  variant: esp32s3
+  flash_size: 4MB
+  toolchain: esp-idf
+  framework:
+    type: esp-idf

@@ -26,7 +26,6 @@ from esphome.const import (
 
 AUTO_LOAD = [
     "binary_sensor",
-    "cxxflags",
     "number",  # request_unknown_values=true
     "sensor",
     "switch",  # request_unknown_values=false
@@ -101,59 +100,59 @@ class RequestUnknownNumber:
 
 
 FILTERS = (
-    Filter("cf", "CF filter", FilterType.CF),
-    Filter("ro", "RO filter", FilterType.RO),
-    Filter("cb", "CB filter", FilterType.CB),
+    Filter("cf", "CF 滤芯", FilterType.CF),
+    Filter("ro", "RO 滤芯", FilterType.RO),
+    Filter("cb", "CB 滤芯", FilterType.CB),
 )
 
 ERROR_SENSORS = (
-    ErrorType("e01", "E01 error"),
-    ErrorType("e02", "E02 error"),
-    ErrorType("e03", "E03 error"),
-    ErrorType("e04", "E04 error"),
+    ErrorType("e01", "故障 E01"),
+    ErrorType("e02", "故障 E02"),
+    ErrorType("e03", "故障 E03"),
+    ErrorType("e04", "故障 E04"),
 )
 
 UNKNOWN_SENSORS = (
-    UnknownSensor("c2_state", "C2 raw state"),
-    UnknownSensor("c2_unknown", "C2 unknown"),
-    UnknownSensor("c2_error", "C2 unknown error"),
-    UnknownSensor("magic_counter1c", "MagicCounter1C"),
-    UnknownSensor("magic_sensor1", "MagicSensor1"),
-    UnknownSensor("c5_02_unknown7", "C5 02 unknown 7"),
-    UnknownSensor("magic_counter1d", "MagicCounter1D"),
-    UnknownSensor("c5_04_unknown1", "C5 04 unknown 1"),
-    UnknownSensor("c5_04_unknown2", "C5 04 unknown 2"),
-    UnknownSensor("c5_04_unknown6", "C5 04 unknown 6"),
-    UnknownSensor("c5_04_unknown7", "C5 04 unknown 7"),
-    UnknownSensor("magic_counter1b_cf", "MagicCounter1B CF"),
-    UnknownSensor("magic_counter1b_ro", "MagicCounter1B RO"),
-    UnknownSensor("magic_counter1b_cb", "MagicCounter1B CB"),
-    UnknownSensor("22_05_unknown4", "22 05 unknown 4"),
-    UnknownSensor("magic_counter1a_cf", "MagicCounter1A CF"),
-    UnknownSensor("magic_counter1a_ro", "MagicCounter1A RO"),
-    UnknownSensor("magic_counter1a_cb", "MagicCounter1A CB"),
-    UnknownSensor("22_0e_unknown1", "22 0E unknown 1"),
-    UnknownSensor("22_0e_unknown2", "22 0E unknown 2"),
-    UnknownSensor("22_0e_unknown3", "22 0E unknown 3"),
-    UnknownSensor("22_0e_unknown4", "22 0E unknown 4"),
-    UnknownSensor("22_0e_unknown5", "22 0E unknown 5"),
-    UnknownSensor("22_0e_unknown6", "22 0E unknown 6"),
-    UnknownSensor("22_0e_unknown7", "22 0E unknown 7"),
-    UnknownSensor("22_0f_unknown1", "22 0F unknown 1"),
-    UnknownSensor("temperature2", "Temperature 2", UNIT_CELSIUS, DEVICE_CLASS_TEMPERATURE),
-    UnknownSensor("temperature3", "Temperature 3", UNIT_CELSIUS, DEVICE_CLASS_TEMPERATURE),
-    UnknownSensor("temperature4", "Temperature 4", UNIT_CELSIUS, DEVICE_CLASS_TEMPERATURE),
+    UnknownSensor("c2_state", "C2 状态原值 State"),
+    UnknownSensor("c2_unknown", "C2 未知字段 Unknown"),
+    UnknownSensor("c2_error", "C2 未知故障位 Error"),
+    UnknownSensor("magic_counter1c", "未知诊断 MagicCounter1C"),
+    UnknownSensor("magic_sensor1", "未知诊断 MagicSensor1"),
+    UnknownSensor("c5_02_unknown7", "C5 02 未知字段 7"),
+    UnknownSensor("magic_counter1d", "未知诊断 MagicCounter1D"),
+    UnknownSensor("c5_04_unknown1", "C5 04 未知字段 1"),
+    UnknownSensor("c5_04_unknown2", "C5 04 未知字段 2"),
+    UnknownSensor("c5_04_unknown6", "C5 04 未知字段 6"),
+    UnknownSensor("c5_04_unknown7", "C5 04 未知字段 7"),
+    UnknownSensor("magic_counter1b_cf", "未知诊断 MagicCounter1B CF"),
+    UnknownSensor("magic_counter1b_ro", "未知诊断 MagicCounter1B RO"),
+    UnknownSensor("magic_counter1b_cb", "未知诊断 MagicCounter1B CB"),
+    UnknownSensor("22_05_unknown4", "22 05 未知字段 4"),
+    UnknownSensor("magic_counter1a_cf", "未知诊断 MagicCounter1A CF"),
+    UnknownSensor("magic_counter1a_ro", "未知诊断 MagicCounter1A RO"),
+    UnknownSensor("magic_counter1a_cb", "未知诊断 MagicCounter1A CB"),
+    UnknownSensor("22_0e_unknown1", "22 0E 未知字段 1"),
+    UnknownSensor("22_0e_unknown2", "22 0E 未知字段 2"),
+    UnknownSensor("22_0e_unknown3", "22 0E 未知字段 3"),
+    UnknownSensor("22_0e_unknown4", "22 0E 未知字段 4"),
+    UnknownSensor("22_0e_unknown5", "22 0E 未知字段 5"),
+    UnknownSensor("22_0e_unknown6", "22 0E 未知字段 6"),
+    UnknownSensor("22_0e_unknown7", "22 0E 未知字段 7"),
+    UnknownSensor("22_0f_unknown1", "22 0F 未知字段 1"),
+    UnknownSensor("temperature2", "温度 2 Temperature 2", UNIT_CELSIUS, DEVICE_CLASS_TEMPERATURE),
+    UnknownSensor("temperature3", "温度 3 Temperature 3", UNIT_CELSIUS, DEVICE_CLASS_TEMPERATURE),
+    UnknownSensor("temperature4", "温度 4 Temperature 4", UNIT_CELSIUS, DEVICE_CLASS_TEMPERATURE),
 )
 
 REQUEST_UNKNOWN_NUMBERS = (
-    RequestUnknownNumber("slot_pick", "Slot pick"),
-    RequestUnknownNumber("request_unknown1", "Request unknown 1"),
-    RequestUnknownNumber("request_unknown2", "Request unknown 2"),
-    RequestUnknownNumber("faucet_state", "Faucet state", ICON_FAUCET),
-    RequestUnknownNumber("request_unknown3", "Request unknown 3"),
-    RequestUnknownNumber("request_unknown4", "Request unknown 4"),
-    RequestUnknownNumber("request_unknown5", "Request unknown 5"),
-    RequestUnknownNumber("request_unknown6", "Request unknown 6"),
+    RequestUnknownNumber("slot_pick", "请求槽位 Slot pick"),
+    RequestUnknownNumber("request_unknown1", "Request 未知字段 1"),
+    RequestUnknownNumber("request_unknown2", "Request 未知字段 2"),
+    RequestUnknownNumber("faucet_state", "龙头状态 Faucet state", ICON_FAUCET),
+    RequestUnknownNumber("request_unknown3", "Request 未知字段 3"),
+    RequestUnknownNumber("request_unknown4", "Request 未知字段 4"),
+    RequestUnknownNumber("request_unknown5", "Request 未知字段 5"),
+    RequestUnknownNumber("request_unknown6", "Request 未知字段 6"),
 )
 
 
@@ -161,7 +160,7 @@ def filter_schema(filter_name: str):
     return cv.Schema(
         {
             cv.Optional(
-                CONF_TOTAL_LIFE, default={CONF_NAME: f"{filter_name} total life"}
+                CONF_TOTAL_LIFE, default={CONF_NAME: f"{filter_name} 总寿命 Total life"}
             ): sensor.sensor_schema(
                 icon=ICON_WATER_FILTER,
                 accuracy_decimals=0,
@@ -171,7 +170,7 @@ def filter_schema(filter_name: str):
             ),
             cv.Optional(
                 CONF_REMAINING_LIFE,
-                default={CONF_NAME: f"{filter_name} remaining life"},
+                default={CONF_NAME: f"{filter_name} 剩余寿命 Remaining life"},
             ): sensor.sensor_schema(
                 icon=ICON_WATER_FILTER,
                 accuracy_decimals=0,
@@ -181,7 +180,7 @@ def filter_schema(filter_name: str):
             ),
             cv.Optional(
                 CONF_REMAINING_PERCENT,
-                default={CONF_NAME: f"{filter_name} remaining"},
+                default={CONF_NAME: f"{filter_name} 剩余比例 Remaining percent"},
             ): sensor.sensor_schema(
                 unit_of_measurement=UNIT_PERCENT,
                 icon=ICON_WATER_FILTER,
@@ -190,7 +189,7 @@ def filter_schema(filter_name: str):
                 state_class=STATE_CLASS_MEASUREMENT,
             ),
             cv.Optional(
-                CONF_HEALTH, default={CONF_NAME: f"{filter_name} health"}
+                CONF_HEALTH, default={CONF_NAME: f"{filter_name} 更换提醒 Health"}
             ): binary_sensor.binary_sensor_schema(
                 icon=ICON_WATER_OK,
                 device_class=DEVICE_CLASS_PROBLEM,
@@ -247,7 +246,7 @@ REQUEST_UNKNOWN_NUMBER_CONFIG_SCHEMA = {
 
 ENTITIES_SCHEMA = cv.Schema(
     {
-        cv.Optional(CONF_TDS, default={CONF_NAME: "TDS"}): sensor.sensor_schema(
+        cv.Optional(CONF_TDS, default={CONF_NAME: "出水 TDS"}): sensor.sensor_schema(
             unit_of_measurement=UNIT_PARTS_PER_MILLION,
             icon=ICON_WATER_QUALITY,
             accuracy_decimals=0,
@@ -256,7 +255,7 @@ ENTITIES_SCHEMA = cv.Schema(
         ),
         cv.Optional(
             CONF_AIR_TEMPERATURE,
-            default={CONF_NAME: "Air temperature"},
+            default={CONF_NAME: "环境温度 Air temperature"},
         ): sensor.sensor_schema(
             unit_of_measurement=UNIT_CELSIUS,
             accuracy_decimals=0,
@@ -266,7 +265,7 @@ ENTITIES_SCHEMA = cv.Schema(
         ),
         cv.Optional(
             CONF_LAST_FILTER_CHANGE,
-            default={CONF_NAME: "Last filter change"},
+            default={CONF_NAME: "距上次换芯 Last filter change"},
         ): sensor.sensor_schema(
             unit_of_measurement=UNIT_DAY,
             accuracy_decimals=0,
@@ -275,13 +274,13 @@ ENTITIES_SCHEMA = cv.Schema(
             state_class=STATE_CLASS_MEASUREMENT,
         ),
         cv.Optional(
-            CONF_PUMP_ACTIVE, default={CONF_NAME: "Pump active"}
+            CONF_PUMP_ACTIVE, default={CONF_NAME: "水泵运行 Pump active"}
         ): binary_sensor.binary_sensor_schema(
             icon=ICON_WATER_PUMP,
             device_class=DEVICE_CLASS_RUNNING,
         ),
         cv.Optional(
-            CONF_FLUSHING, default={CONF_NAME: "Flushing"}
+            CONF_FLUSHING, default={CONF_NAME: "冲洗 Flushing"}
         ): binary_sensor.binary_sensor_schema(
             icon=ICON_WATER_PUMP,
             device_class=DEVICE_CLASS_RUNNING,
@@ -291,13 +290,13 @@ ENTITIES_SCHEMA = cv.Schema(
         **ERROR_CONFIG_SCHEMA,
         **FILTER_CONFIG_SCHEMA,
         cv.Optional(
-            CONF_UNEXPECTED_FRAME, default={CONF_NAME: "Unexpected frame"}
+            CONF_UNEXPECTED_FRAME, default={CONF_NAME: "未识别帧 Unexpected frame"}
         ): text_sensor.text_sensor_schema(
             icon=ICON_UNKNOWN_SENSOR,
             entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
         ),
         cv.Optional(
-            CONF_FAUCET_OPEN, default={CONF_NAME: "Simulate open faucet"}
+            CONF_FAUCET_OPEN, default={CONF_NAME: "模拟打开龙头 Simulate open faucet"}
         ): switch.switch_schema(
             ConfigSwitch,
             default_restore_mode="RESTORE_DEFAULT_OFF",

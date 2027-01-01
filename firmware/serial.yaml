@@ -23,6 +23,9 @@ waterdrop_serial_ro:
   uart_id: uart_ro
   report_unknown_values: ${waterdrop_report_unknown_values}
   request_unknown_values: ${waterdrop_request_unknown_values}
+  entities:
+    faucet_open:
+      name: ${waterdrop_faucet_name}
 
 waterdrop_serial_faucet:
   id: waterdrop_faucet

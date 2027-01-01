@@ -1,9 +1,11 @@
-#include <cxxflags.inc>
+#include "esphome/components/cxxflags/cxxflags.h"
 #include "filter.h"
 
 #include "esphome/components/binary_sensor/binary_sensor.h"
 #include "esphome/components/sensor/sensor.h"
+#include "esphome/core/log.h"
 
+#include <algorithm>
 #include <cassert>
 
 namespace esphome::waterdrop_serial::ro::filter {
@@ -45,6 +47,11 @@ void Filter::set_used_life(uint16_t used_life) {
   publish_remaining_();
 }
 
+bool Filter::needs_replacement() const {
+  return total_life_.has_value() && used_life_.has_value() &&
+      static_cast<int32_t>(*total_life_) - *used_life_ <= FILTER_REPLACE_SOON;
+}
+
 void Filter::publish_remaining_() {
   if (!total_life_.has_value() || !used_life_.has_value()) {
     return;
@@ -63,7 +70,7 @@ void Filter::publish_remaining_() {
     sensors_.remaining_percent->publish_state(remaining_life_percent);
   }
   if (sensors_.health != nullptr) {
-    sensors_.health->publish_state(remaining_life <= FILTER_REPLACE_SOON);
+    sensors_.health->publish_state(needs_replacement());
   }
 }
 

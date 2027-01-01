@@ -1,4 +1,4 @@
-#include <cxxflags.inc>
+#include "esphome/components/cxxflags/cxxflags.h"
 #include "waterdrop_serial_ro.h"
 
 #include "esphome/components/binary_sensor/binary_sensor.h"
@@ -7,11 +7,13 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 #endif
 #include "esphome/components/waterdrop_serial/message.h"
+#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
 #include <algorithm>
 #include <cassert>
-#include <string>
+#include <cmath>
+#include <cstdio>
 
 namespace esphome::waterdrop_serial::ro {
 
@@ -41,7 +43,9 @@ void DiagnosticNumber::bind_value(uint8_t &value) {
 }
 
 void DiagnosticNumber::control(float value) {
-  assert(value_ != nullptr);
+  if (value_ == nullptr || !std::isfinite(value)) {
+    return;
+  }
   *value_ = static_cast<uint8_t>(std::clamp(value, 0.0f, 255.0f));
   publish_state(*value_);
 }
@@ -93,6 +97,17 @@ void WaterdropSerialRo::dump_config() {
 #else
   LOG_SWITCH("  ", "Faucet state", faucet_state_switch_);
 #endif
+}
+
+bool WaterdropSerialRo::is_running() const {
+  return millis() - last_state_ms_ < 2000 &&
+      ((pump_active_sensor_ != nullptr && pump_active_sensor_->has_state() && pump_active_sensor_->state) ||
+       (flushing_sensor_ != nullptr && flushing_sensor_->has_state() && flushing_sensor_->state));
+}
+
+bool WaterdropSerialRo::has_filter_warning() const {
+  return std::any_of(filters_.begin(), filters_.end(),
+      [](const auto &filter) { return filter.needs_replacement(); });
 }
 
 void WaterdropSerialRo::set_filter_sensors(filter::Type filter, filter::Sensors sensors) {
@@ -162,7 +177,10 @@ void WaterdropSerialRo::set_faucet_state_switch(ConfigSwitch *faucet_state_switc
 #endif
 
 void WaterdropSerialRo::handle_frame(const frame::Frame &frame) {
-  ESP_LOGD(TAG, "RX %s", frame.to_string().c_str());
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_DEBUG
+  char text[frame::Frame::TEXT_SIZE];
+  ESP_LOGD(TAG, "RX %s", (frame.format(text), text));
+#endif
 
   if (frame.command == frame::Command::COMMAND_C2) {
     handle_state_message_(frame);
@@ -177,7 +195,9 @@ void WaterdropSerialRo::handle_frame(const frame::Frame &frame) {
 }
 
 void WaterdropSerialRo::handle_state_message_(const frame::Frame &frame) {
-  const auto &message = frame.as<message::MessageC2>();
+  const auto message = frame.as<message::MessageC2>();
+  last_error_ = message.error;
+  last_state_ms_ = millis();
 #ifdef USE_WATERDROP_SERIAL_RO_REPORT_UNKNOWN_VALUES
   publish_unknown_sensor_(UnknownSensor::C2_STATE, message.state);
   publish_unknown_sensor_(UnknownSensor::C2_UNKNOWN, message.unknown);
@@ -417,17 +437,14 @@ void WaterdropSerialRo::publish_unknown_sensor_(UnknownSensor sensor, int value)
 }
 
 void WaterdropSerialRo::publish_unexpected_frame_(const frame::Frame &frame, const char *reason) {
-  const auto frame_text = frame.to_string();
-  ESP_LOGW(TAG, "%s: %s", reason, frame_text.c_str());
-
-  if (unexpected_frame_sensor_ == nullptr) {
-    return;
+  char text[frame::Frame::TEXT_SIZE];
+  frame.format(text);
+  ESP_LOGV(TAG, "%s: %s", reason, text);
+  if (unexpected_frame_sensor_ != nullptr) {
+    char state[64];
+    std::snprintf(state, sizeof(state), "%s: %s", reason, text);
+    unexpected_frame_sensor_->publish_state(state);
   }
-
-  std::string state = reason;
-  state += ": ";
-  state += frame_text;
-  unexpected_frame_sensor_->publish_state(state);
 }
 #endif
 
@@ -492,6 +509,7 @@ void WaterdropSerialRo::send_request_message_() {
         request_unknown_value_(RequestUnknownNumber::SLOT_PICK));
   }
 
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_DEBUG
   // Print outgoing request for debugging.
   frame::Frame tx_frame{};
   tx_frame.source = frame::Source::FAUCET;
@@ -501,7 +519,9 @@ void WaterdropSerialRo::send_request_message_() {
       reinterpret_cast<const uint8_t *>(&request),
       reinterpret_cast<const uint8_t *>(&request) + sizeof(request),
       tx_frame.payload.begin());
-  ESP_LOGD(TAG, "TX %s", tx_frame.to_string().c_str());
+  char text[frame::Frame::TEXT_SIZE];
+  ESP_LOGD(TAG, "TX %s", (tx_frame.format(text), text));
+#endif
 #endif
 
   send_message(request);

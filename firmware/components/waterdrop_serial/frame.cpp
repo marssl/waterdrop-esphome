@@ -1,4 +1,4 @@
-#include <cxxflags.inc>
+#include "esphome/components/cxxflags/cxxflags.h"
 #include "frame.h"
 
 #include "esphome/components/uart/uart.h"
@@ -6,6 +6,7 @@
 #include "esphome/core/log.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <numeric>
 
 namespace esphome::waterdrop_serial::frame {
@@ -13,20 +14,6 @@ namespace esphome::waterdrop_serial::frame {
 using namespace _details;
 
 static const char *const TAG = "waterdrop_serial.frame";
-
-union Header {
-  struct {
-    uint8_t preamble[2];
-    uint8_t length;
-    Command command;
-  } __attribute__((packed)) s;
-
-  uint8_t raw[sizeof(s)];
-
-  constexpr Header() : s{.preamble = {0xAA, 0x55}} {}
-
-  static_assert(sizeof(s) == 4);
-};
 
 enum class PayloadChecksum : uint8_t {
   NONE,
@@ -42,6 +29,7 @@ Source opposite(Source source) {
       return Source::RO;
   }
   assert(false);
+  return Source::RO;
 }
 
 static bool is_valid(Source source, Command command, size_t &expected_payload_length) {
@@ -70,7 +58,7 @@ static bool is_valid(Source source, Command command, size_t &expected_payload_le
       }
       return false;
   }
-  assert(false);
+  return false;
 }
 
 static PayloadChecksum payload_checksum_for(Source source, Command command) {
@@ -84,11 +72,12 @@ static PayloadChecksum payload_checksum_for(Source source, Command command) {
         case Source::FAUCET:
           return PayloadChecksum::LONG;
       }
-      assert(false);
+      break;
     case Command::COMMAND_C5:
       return PayloadChecksum::NONE;
   }
   assert(false);
+  return PayloadChecksum::NONE;
 }
 
 static uint8_t frame_overhead_for(Source source, Command command) {
@@ -96,13 +85,10 @@ static uint8_t frame_overhead_for(Source source, Command command) {
       FRAME_OVERHEAD_A : FRAME_OVERHEAD_B;
 }
 
-static std::string to_string(Command command) {
-  return str_sprintf("%02X", static_cast<uint8_t>(command));
-}
-
-std::string Frame::to_string() const {
-  return str_sprintf("%s: %s", frame::to_string(command).c_str(),
-      format_hex_pretty(payload.data(), payload_length, ' ').c_str());
+void Frame::format(char (&text)[TEXT_SIZE]) const {
+  std::snprintf(text, sizeof(text), "%02X: ", static_cast<unsigned>(command));
+  format_hex_pretty_to(text + 4, sizeof(text) - 4, payload.data(),
+                       std::min<size_t>(payload_length, payload.size()), ' ');
 }
 
 uint8_t Frame::get_checksum_base() const {
@@ -119,6 +105,7 @@ std::optional<uint8_t> Frame::get_payload_checksum(uint8_t checksum_base) const 
       return checksum_base;
   }
   assert(false);
+  return std::nullopt;
 }
 
 uint8_t Frame::get_frame_checksum(uint8_t checksum_base) const {
@@ -128,15 +115,16 @@ uint8_t Frame::get_frame_checksum(uint8_t checksum_base) const {
 
 void Frame::write(uart::UARTDevice &uart) const {
   size_t expected_payload_length;
-  assert(is_valid(source, command, expected_payload_length));
-  assert(payload_length == expected_payload_length);
-  assert(expected_payload_length <= payload.size());
+  if (!is_valid(source, command, expected_payload_length) ||
+      payload_length != expected_payload_length || payload_length > payload.size()) {
+    ESP_LOGW(TAG, "Refusing invalid outgoing frame");
+    return;
+  }
 
-  static Header header;
-  header.s.length = payload_length + frame_overhead_for(source, command);
-  header.s.command = command;
-
-  uart.write_array(header.raw, sizeof(header));
+  const uint8_t header[] = {0xAA, 0x55,
+      static_cast<uint8_t>(payload_length + frame_overhead_for(source, command)),
+      static_cast<uint8_t>(command)};
+  uart.write_array(header, sizeof(header));
   uart.write_array(payload.data(), payload_length);
 
   const auto checksum_base = get_checksum_base();
@@ -153,7 +141,15 @@ const Counters &Parser::counters() const {
   return counters_;
 }
 
-bool Parser::feed(uint8_t byte, Frame &frame) {
+bool Parser::feed(uint8_t byte, uint32_t now_ms, Frame &frame) {
+  // At 9600 8N1 a 15-byte frame takes under 16 ms. A stalled partial frame
+  // must not consume the next frame's preamble. Unsigned subtraction tolerates wrap.
+  static constexpr uint32_t FRAME_GAP_MS = 50;
+  if (state_ != State::WAIT_AA && now_ms - last_byte_ms_ >= FRAME_GAP_MS) {
+    counters_.truncated_frames++;
+    state_ = State::WAIT_AA;
+  }
+  last_byte_ms_ = now_ms;
   counters_.rx_bytes++;
 
   switch (state_) {
@@ -181,7 +177,7 @@ bool Parser::feed(uint8_t byte, Frame &frame) {
         state_ = State::READ_BODY;
       } else {
         counters_.invalid_lengths++;
-        ESP_LOGW(TAG, "Invalid frame length: %u", byte);
+        ESP_LOGV(TAG, "Invalid frame length: %u", static_cast<unsigned>(byte));
         state_ = byte == 0xAA ? State::WAIT_55 : State::WAIT_AA;
       }
       return false;
@@ -195,12 +191,15 @@ bool Parser::feed(uint8_t byte, Frame &frame) {
       return false;
   }
   assert(false);
+  return false;
 }
 
 void Parser::log_invalid_frame_(const char *error_message) const {
   const uint8_t raw_length = length_expected_ + FRAME_PREAMBLE_LENGTH;
-  ESP_LOGW(TAG, "Invalid frame (%s): AA 55 %02X %s", error_message, raw_length,
-           format_hex_pretty(body_.data(), length_current_, ' ', false).c_str());
+  char hex[3 * (FRAME_MAX_LENGTH - FRAME_PREAMBLE_LENGTH)];
+  ESP_LOGV(TAG, "Invalid frame (%s): AA 55 %02X %s", error_message,
+           static_cast<unsigned>(raw_length),
+           format_hex_pretty_to(hex, body_.data(), length_current_, ' '));
 }
 
 bool Parser::finish_(Frame &frame) {
@@ -216,14 +215,14 @@ bool Parser::finish_(Frame &frame) {
   }
 
   const uint8_t net_overhead = frame_overhead_for(source_, frame.command) - FRAME_PREAMBLE_LENGTH;
-  frame.payload_length = length_current_ - net_overhead;
-  if (net_overhead > length_current_ || frame.payload_length > frame.payload.size()
-      || frame.payload_length != expected_payload_length) {
+  if (expected_payload_length > frame.payload.size() ||
+      length_current_ != net_overhead + expected_payload_length) {
     counters_.invalid_lengths++;
     log_invalid_frame_("invalid length");
     return false;
   }
 
+  frame.payload_length = static_cast<uint8_t>(expected_payload_length);
   std::copy_n(body_.begin() + 1, frame.payload_length, frame.payload.begin());
 
   const auto checksum_base = frame.get_checksum_base();

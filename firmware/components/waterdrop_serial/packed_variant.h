@@ -1,54 +1,17 @@
 #pragma once
 
+#include <array>
+#include <bit>
 #include <cassert>
+#include <cstdint>
 #include <type_traits>
 
 namespace esphome::waterdrop_serial {
 
-template<typename... Alternatives> union untagged_variant;
-
-template<typename First, typename... Rest>
-union untagged_variant<First, Rest...> {
- private:
-  struct empty_payload {};
-  using RestPayload = std::conditional_t<sizeof...(Rest) == 0, empty_payload,
-      untagged_variant<Rest...>>;
-
- public:
-  First first;
-  RestPayload rest;
-
-  template<typename T, std::enable_if_t<std::is_same_v<T, First>, int> = 0>
-  constexpr untagged_variant(const T &payload) : first(payload) {}
-
-  template<typename T, std::enable_if_t<!std::is_same_v<T, First> && (sizeof...(Rest) > 0), int> = 0>
-  constexpr untagged_variant(const T &payload) : rest(payload) {}
-
-  template<typename T> T &get() {
-    if constexpr (std::is_same_v<T, First>) {
-      return first;
-    } else if constexpr (sizeof...(Rest) > 0) {
-      return rest.template get<T>();
-    } else {
-      static_assert(std::is_same_v<T, First>, "Type is not a packed_variant alternative");
-    }
-  }
-
-  template<typename T> const T &get() const {
-    if constexpr (std::is_same_v<T, First>) {
-      return first;
-    } else if constexpr (sizeof...(Rest) > 0) {
-      return rest.template get<T>();
-    } else {
-      static_assert(std::is_same_v<T, First>, "Type is not a packed_variant alternative");
-    }
-  }
-};
-
 template<typename First, typename... Rest>
 class packed_variant {
   using Tag = std::remove_cv_t<decltype(First::TAG)>;
-  using Payload = untagged_variant<First, Rest...>;
+  using Payload = std::array<uint8_t, sizeof(First)>;
   template<typename T>
   static constexpr bool is_alternative = std::is_same_v<T, First> || (false || ... || std::is_same_v<T, Rest>);
 
@@ -80,7 +43,7 @@ class packed_variant {
 
   template<typename T, std::enable_if_t<is_alternative<T>, int> = 0>
   constexpr packed_variant(const T &payload)
-      : tag_(T::TAG), payload_(payload) {
+      : tag_(T::TAG), payload_(std::bit_cast<Payload>(payload)) {
     static_assert(sizeof(packed_variant) == sizeof(Tag) + sizeof(Payload),
                   "packed_variant must not contain padding");
   }
@@ -102,15 +65,9 @@ class packed_variant {
   }
 
   template<typename T>
-  T &get() {
+  T get() const {
     assert(holds<T>());
-    return payload_.template get<T>();
-  }
-
-  template<typename T>
-  const T &get() const {
-    assert(holds<T>());
-    return payload_.template get<T>();
+    return std::bit_cast<T>(payload_);
   }
 
  private:

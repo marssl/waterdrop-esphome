@@ -25,3 +25,7 @@ __pycache__
 # project temporary files
 media-room-controller-board.step
 media-room-controller-board.stl
+
+# Local credentials and verification workspace
+secrets.yaml
+.verify/

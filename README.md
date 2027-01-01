@@ -1,89 +1,87 @@
-# waterdrop-esphome
+# Waterdrop 净水器 ESPHome
 
-Smarten Waterdrop RO systems: a plug-in Wi-Fi add-on board to integrate with Home Assistant, read hidden diagnostic parameters, and work around refrigerator line limitations.
+通过 Wi-Fi 将 Waterdrop RO 净水器接入 Home Assistant，读取出水 TDS、温度、滤芯寿命、水泵和冲洗状态、设备故障及诊断字段。原项目还提供模拟打开龙头、净水器供电和外接进水阀控制。
 
-See the story: [Hacking a water filter through a 7-segment display](docs/story.md).
+原作者为 Tomasz Wasilczyk。保留 [MIT 许可证](LICENSE)、[原项目的逆向过程](docs/story.md)、[协议记录](docs/reverse-engineering.md)和 [KiCad 工程](electronics/waterdrop-esphome/)。DIY 扩展板需要自行检查接线、电压和接头方向。
 
-> [!WARNING]
-> Use at your own risk. This is not a certified retail product, but an open-source hacking hobby project.
+## 板型与接线
 
-## Features
+| 配置 `waterdrop_board` | 硬件 | Flash / PSRAM | LED2 |
+| --- | --- | --- | --- |
+| `esp32-s3-tiny`（默认） | Waveshare ESP32-S3-Tiny 原版 4MB 型 | 4MB / 板载 2MB，本配置沿用上游未启用 PSRAM | GPIO38、RGB |
+| `esp32-s3-n16r8` | 紫板 ESP32-S3-WROOM-1，MCN16R8 标识 | 16MB / 8MB，octal、80MHz | GPIO38、GRB |
 
-- Reads sensors exposed by original RO unit
-  - Water TDS level
-  - Individual filter state: total and remaining life plus derivative sensors (life percentage, filter health warning)
-  - Pump state (idle, active, flushing)
-  - Error codes
-  - Ambient air temperature
-  - Last filter change time
-  - [Potentially more](docs/reverse-engineering.md), as about fourteen 16-bit fields are still not reverse-engineered
-- Simulates faucet handle position (see [Refrigerator line workaround](#refrigerator-line-workaround))
-- Switchable power supply to the main RO unit
-- Emergency water shutoff with external latching solenoid valve
+Waveshare 另有 N8R8 版本。刷机前按板上模块和实际容量选用配置。当前紫板颜色顺序基于 GPIO38 的现场反馈。LED1 管脚及色序待确认。
 
-![Screenshot of Home Assistant dashboard with controls and sensors](docs/ha-controls.png)
+| 信号 | ESP32-S3 GPIO | 接线说明 |
+| --- | --- | --- |
+| Filter Power | GPIO1 | 原扩展板供电控制，低电平有效 |
+| Serial Enable | GPIO2 | 原扩展板串口使能，低电平有效，跟随供电 |
+| RO TX / RX | GPIO3 / GPIO4 | 控制板 TX 接净水器 RX，控制板 RX 接净水器 TX |
+| FC TX / RX | GPIO5 / GPIO6 | 控制板 TX 接龙头 RX，控制板 RX 接龙头 TX |
+| 阀驱动 IN1 / IN2 | GPIO12 / GPIO13 | 通过原 H 桥驱动 24V 脉冲自保持阀 |
+| LED2 | GPIO38 | 单颗 WS2812，色序按上表 |
 
-### Refrigerator line workaround
+串口为 9600 8N1。先断电，再按照原理图、[接头照片](docs/connector.jpg)和实板核对供电、地线、信号方向和电平转换。GPIO3 是启动绑带脚，沿用上游作为 TX，避免外部电路上电时驱动该脚。24V 电源和阀线接入对应驱动电路，禁止直接接开发板 GPIO。阀实体是控制侧估计状态，确认实际通断水需要现场检查。
 
-Waterdrop RO water filter systems don't play particularly well with refrigerator water lines. After dispensing water from the refrigerator, the RO unit tends to switch to an erratic flush mode: briefly flushing every 5 minutes. This continues until water is dispensed from the original Waterdrop smart faucet.
+### 冰箱出水支路
 
-The simulated faucet handle feature works around this issue. If the RO unit performs this flush attempt while the faucet is reported open, it will start a proper flush cycle and switch back to the regular 12-hour flushing interval.
+上游记录表明，某些 Waterdrop RO 系统在冰箱取水后会每 5 分钟尝试短冲洗。原装龙头出水可恢复约 12 小时的常规冲洗周期。“模拟打开龙头”用于让设备在下一次冲洗尝试时启动正常冲洗。
 
-## Installing firmware
+## 本地配置与刷机
 
-### ESPHome Builder
+1. 安装固定版本 `python -m pip install 'esphome==2026.11.3'`，使用 Python 3.12 或更新版本。ESP32 板型显式选用原生 ESP-IDF 工具链与 ESP-IDF 框架。
+2. 在 `firmware/secrets.yaml` 本地添加以下键。示例只用于说明。实际 API 密钥可用 `openssl rand -base64 32` 生成，秘密文件已被 Git 忽略。
 
-Best for long-term maintenance.
-
-1. Define the following secrets (ESPHome Device Builder 🡒 three-dot menu 🡒 Secrets):
-   - common_api_encryption_key
-   - ota_password
-   - wifi_ssid
-   - wifi_password
-2. Create device 🡒 Advanced set up options 🡒 Empty Configuration; paste the following:
-   ```
-   substitutions:
-     branch: stable
-
-   packages:
-     waterdrop-esphome:
-       url: https://github.com/twasilczyk/waterdrop-esphome
-       ref: ${branch}
-       files:
-         - firmware/builder-package.yaml
-   ```
-3. Install over USB at first, then you can switch to OTA
-4. If installing for the first time, don't forget to enable power to the RO system - it controlls both power supply and serial communication (with faucet as well as the main unit)
-
-### Local environment
-
-Best for development (from terminal or VSCode).
-
-1. Set up ESPHome through the [pip method](https://esphome.io/guides/installing_esphome/#pip)
-2. `cd path/to/repo`
-3. `ln -s "$HOME/path/to/your/esphome-venv" .venv`
-4. Create `secrets.yaml` one directory up from your repo root:
-   ```
-   wifi_ssid: "YourWiFi"
-   wifi_password: "..."
-   ota_password: "..."
-   common_api_encryption_key: "..."
+   ```yaml
+   common_api_encryption_key: "REPLACE_WITH_LOCAL_API_KEY"
+   ota_password: "REPLACE_WITH_LOCAL_OTA_PASSWORD"
+   wifi_ssid: "REPLACE_WITH_LOCAL_WIFI_SSID"
+   wifi_password: "REPLACE_WITH_LOCAL_WIFI_PASSWORD"
    ```
 
-Then, you can build from terminal:
-```
-cd firmware
-esphome run waterdrop-esphome.yaml
-```
+3. 默认入口为 `firmware/waterdrop-esphome.yaml`。紫板命令示例如下，Tiny 省去 `-s waterdrop_board esp32-s3-n16r8`。设备名、板型和亮度也可由自己的 YAML 的 `substitutions` 管理。
 
-Or from VSCode:
-1. Ctrl+Shift+P
-2. `Tasks: Run Task`
-3. `ESPHome: Run without debugging`
+   ```sh
+   esphome -s waterdrop_board esp32-s3-n16r8 config firmware/waterdrop-esphome.yaml
+   esphome -s waterdrop_board esp32-s3-n16r8 compile firmware/waterdrop-esphome.yaml
+   ```
 
-## Electronics
+4. 首次安装用 USB。断开净水器/阀驱动侧供电，确认 USB 端口和板型后，用 ESPHome 本地安装选择该 USB 串口，必要时按实板说明进入下载模式。手工刷写时选用编译输出的 `firmware.factory.bin`，按 ESPHome 生成的刷机信息使用正确偏移。确认启动、Wi-Fi 和 API 后可改用 OTA，OTA 选用对应的 `firmware.ota.bin`。首次接入原扩展板，检查接线及阀状态后再从 HA 打开“净水器供电”，原设计同时使能两路串口。
+5. Device Builder 可在专用配置目录放置本分支的 `firmware/` 文件及 `components/`，用 `builder-package.yaml` 作为同目录本地包，在设备 YAML 中写 `packages: {waterdrop: !include builder-package.yaml}`。依从本地 `secrets.yaml`，确保本地组件路径 `components` 相对设备 YAML 可解析。固定版本日志和用法可参阅 [ESPHome 2026.11 发布说明](https://esphome.io/blog/2026/11/18/esphome-2026-11/)、[ESP32 工具链说明](https://esphome.io/components/esp32/) 与 [PSRAM 说明](https://esphome.io/components/psram/)。
 
-### Bill of materials
+## HA 实体与故障码
+
+实体以中文为主，常见实体附 ASCII 名称，确保 ESPHome 对中文名称生成标识时可区分。ESPHome YAML 的控制 ID、配置键、协议码和硬件行为沿用上游。HA 首次配对会依当前名称、设备名和版本生成 `entity_id`。原 HA 注册表可能保留已配对实体的显示名/ID，部分改名实体也可能因 ESPHome 对象标识变化被识别为新实体。升级前记录注册表和自动化引用，升级后核对，再从实体设置统一调整引用。[HA ESPHome 集成文档](https://www.home-assistant.io/integrations/esphome/)
+
+本地 Flash 的供电开关、进水阀和模拟龙头恢复键也可能受改名影响。已有设备迁移可先把 `waterdrop_filter_power_name`、`waterdrop_valve_name`、`waterdrop_faucet_name` 分别设置成现行固件的精确名称。上游英文默认值依次为 `Filter power`、`Inlet water valve`、`Simulate open faucet`。保留名称有助于沿用原 ESPHome 偏好键，实际迁移仍需确认该设备的 HA 注册表及阀、供电恢复状态。
+
+| HA 故障实体 | C2 原始位 |
+| --- | --- |
+| 故障 E01 | `0x80` |
+| 故障 E02 | `0x04` |
+| 故障 E03 | `0x01` |
+| 故障 E04 | `0x02` |
+
+原龙头显示优先级为 E02 > E03 > E04 > E01。上游记录在水流问题测试中观察到 E03。其它具体原因未确认。启用 `waterdrop_report_unknown_values` 后，“C2 未知故障位”显示原报文字节中的未知位掩码，其他未知字段保留原数值，未识别有效帧的命令与载荷保留十六进制。诊断写入功能沿用上游开关，常规运行使用默认的 `waterdrop_request_unknown_values: false`。
+
+### LED2
+
+默认亮度 5%，可用 `status_led_brightness` 调整。每 250 ms 读取状态，仅在颜色变化时刷新。按高到低排序：
+
+1. 红色：最后一次 C2 故障位非零，或控制侧阀状态为关闭或正在关闭。
+2. 黄色：任一滤芯达到原版更换阈值。
+3. 蓝色：供电开启且最近 2 秒内收到 C2，水泵运行或正在冲洗。
+4. 紫色：Wi-Fi 尚未连接。
+5. 绿色：Wi-Fi 已连接且无更高优先级状态。
+
+故障及滤芯提示保留最近一次有效数据，联网状态以设备 Wi-Fi 为准。LED2 仅读取运行信息。
+
+## 开发验证
+
+在装有 ESPHome 2026.11.3 和支持 C++20、ASan、UBSan 的主机上运行 `scripts/verify.sh`。可用 `ESPHOME_BIN` 指定虚拟环境里的 ESPHome。脚本生成合成凭据，使用固定 ESPHome 版本，运行本地回归并校验和编译两种板型。构建产物及日志位于被忽略的 `.verify/`。验证过程只使用本地配置、公开构建依赖和合成输入。
+
+### 原版扩展板物料清单
 
 | Ref | Qty | Value     | Product          | Total cost [$] | Optional |
 | --- | --- | --------- | ---------------- | -------------- | -------- |
@@ -117,12 +115,6 @@ Or from VSCode:
 | U4  | 1   | TB67H450A | TB67H450AFNG     | 0.85 | Yes (valve) |
 |     | 34  |           |                  | 28.87 | 21.11 w/o |
 
-### Inlet water valve
+### 进水阀
 
-Inlet water valve is an emergency shutoff valve for inlet water in case other components of your smart home detected a leak. However, I haven't had much luck finding one exactly matching my requirements:
- - Latching/pulse/bistable, so it doesn't take constant load (if Normally Closed) or wouldn't unintentionally re-open water flow in case of power loss (if Normally Open).
- - 3/8" Push-Fit connection to match RO system tubing.
- - Ideally 24V, to directly accept RO power supply voltage.
- - Reasonably priced.
-
-A close one is SDF-S209B-24V, priced at $3.65 - but requires two G1/2 to Push-Fit 3/8 adapters. **24V latching solenoids are the only supported type of external inlet valves.**
+用于在家中漏水场景下提供紧急关水。原版驱动支持 24V 双稳态脉冲自保持阀，上游选型记录以 SDF-S209B-24V 和 G1/2 转 3/8 英寸快接头为例。购买前核对实物电压、管路尺寸及安装方向。

@@ -1,7 +1,10 @@
-#include <cxxflags.inc>
+#include "esphome/components/cxxflags/cxxflags.h"
 #include "waterdrop_serial.h"
 
+#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
+
+#include <algorithm>
 #ifdef USE_ESP32
 #include "esphome/components/uart/uart_component_esp_idf.h"
 #endif
@@ -19,7 +22,7 @@ void WaterdropSerial::loop() {
     if (!read_byte(&byte)) break;
 
     frame::Frame parsed_frame;
-    if (parser_.feed(byte, parsed_frame)) {
+    if (parser_.feed(byte, millis(), parsed_frame)) {
       handle_frame(parsed_frame);
     }
   }
@@ -52,6 +55,7 @@ void WaterdropSerial::dump_config() {
   ESP_LOGCONFIG(tag_, "    Correct frames: %zu", counters.frames_ok);
   ESP_LOGCONFIG(tag_, "    Junk bytes: %zu", counters.rx_junk_bytes);
   ESP_LOGCONFIG(tag_, "    Invalid lengths: %zu", counters.invalid_lengths);
+  ESP_LOGCONFIG(tag_, "    Truncated frames: %zu", counters.truncated_frames);
   ESP_LOGCONFIG(tag_, "    Invalid payload checksums: %zu", counters.invalid_checksum_payload);
   ESP_LOGCONFIG(tag_, "    Invalid frame checksums: %zu", counters.invalid_checksum_frame);
   ESP_LOGCONFIG(tag_, "    Invalid commands: %zu (last: 0x%02X)", counters.invalid_command,
@@ -60,11 +64,14 @@ void WaterdropSerial::dump_config() {
 
 void WaterdropSerial::send_message(frame::Command command, const void *payload, size_t payload_length) {
   frame::Frame frame;
-  assert(payload_length <= frame.payload.size());
+  if (payload_length > frame.payload.size()) {
+    ESP_LOGW(tag_, "Refusing oversized outgoing payload");
+    return;
+  }
   frame.source = outgoing_source_;
   frame.command = command;
   frame.payload_length = static_cast<uint8_t>(payload_length);
-  std::copy(static_cast<const uint8_t *>(payload), static_cast<const uint8_t *>(payload) + payload_length, frame.payload.begin());
+  std::copy_n(static_cast<const uint8_t *>(payload), payload_length, frame.payload.begin());
 
   frame.write(*this);
 }

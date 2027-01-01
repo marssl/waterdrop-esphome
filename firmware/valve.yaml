@@ -17,7 +17,7 @@ switch:
 valve:
   - platform: template
     id: inlet_water_valve
-    name: "Inlet water valve"
+    name: ${waterdrop_valve_name}
     device_class: water
     optimistic: true
     restore_mode: RESTORE_AND_CALL

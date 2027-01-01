@@ -7,15 +7,8 @@ packages:
 
 external_components:
   - source:
-      type: git
-      url: https://github.com/twasilczyk/waterdrop-esphome
-      ref: ${branch}
-      path: firmware/components
-    components:
-      - cxxflags
-      - waterdrop_serial
-      - waterdrop_serial_faucet
-      - waterdrop_serial_ro
+      type: local
+      path: components
 
 logger:
   logs:

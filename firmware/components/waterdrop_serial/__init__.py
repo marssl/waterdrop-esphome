@@ -4,6 +4,7 @@ from esphome.components import uart
 from esphome.const import CONF_ID, CONF_UART_ID
 
 CODEOWNERS = ["@twasilczyk"]
+AUTO_LOAD = ["cxxflags"]
 DEPENDENCIES = ["uart"]
 MULTI_CONF_NO_DEFAULT = True
 

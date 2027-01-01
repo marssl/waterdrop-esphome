@@ -6,8 +6,7 @@
 
 #include <chrono>
 #include <cstdint>
-#include <map>
-#include <vector>
+#include <array>
 
 namespace esphome::waterdrop_serial::faucet {
 
@@ -31,7 +30,7 @@ class WaterdropSerialFaucet : public WaterdropSerial {
   bool was_busy_ = false;
 
   uint8_t cc5_counter_ = 0;
-  std::vector<message::MessageC5> cc5_data_{
+  const std::array<message::MessageC5, 5> cc5_data_{
     message::MessageC5Slot01{},
     message::MessageC5Slot02{},
     message::MessageC5Slot03{},
@@ -39,13 +38,13 @@ class WaterdropSerialFaucet : public WaterdropSerial {
     message::MessageC5Slot05{},
   };
 
-  std::map<message::Message22Slot, message::Message22Response> c22_data_{
-    {message::Message22Slot::SLOT_0E, message::Message22Slot0E{}},
-    {message::Message22Slot::SLOT_0F, message::Message22Slot0F{}},
-    {message::Message22Slot::SLOT_03, message::Message22Slot03{}},
-    {message::Message22Slot::SLOT_02, message::Message22Slot02{}},
-    {message::Message22Slot::SLOT_0D, message::Message22Slot0D{}},
-    {message::Message22Slot::SLOT_01, message::Message22Slot01{}},
+  std::array<message::Message22Response, 6> c22_data_{
+    message::Message22Slot0E{},
+    message::Message22Slot0F{},
+    message::Message22Slot03{},
+    message::Message22Slot02{},
+    message::Message22Slot0D{},
+    message::Message22Slot01{},
   };
 };
 

@@ -1,12 +1,12 @@
 #pragma once
 
 #include <array>
+#include <bit>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
-#include <string>
 #include <type_traits>
 
 namespace esphome::uart {
@@ -42,21 +42,25 @@ struct Frame {
   uint8_t payload_length;
   std::array<uint8_t, _details::PAYLOAD_MAX_LENGTH> payload;
 
-  std::string to_string() const;
+  static constexpr size_t TEXT_SIZE = 4 + 3 * _details::PAYLOAD_MAX_LENGTH;
+  void format(char (&text)[TEXT_SIZE]) const;
   void write(uart::UARTDevice &uart) const;
   uint8_t get_checksum_base() const;
   std::optional<uint8_t> get_payload_checksum(uint8_t checksum_base) const;
   uint8_t get_frame_checksum(uint8_t checksum_base) const;
 
   template<typename T>
-  const T& as() const {
+  T as() const {
     static_assert(alignof(T) == 1);
     static_assert(sizeof(T) <= _details::PAYLOAD_MAX_LENGTH);
 
     assert(command == T::COMMAND);
     assert(payload_length == sizeof(T));
 
-    return reinterpret_cast<const T&>(payload);
+    static_assert(std::is_trivially_copyable_v<T>);
+    std::array<uint8_t, sizeof(T)> bytes;
+    std::memcpy(bytes.data(), payload.data(), bytes.size());
+    return std::bit_cast<T>(bytes);
   }
 };
 
@@ -65,6 +69,7 @@ struct Counters {
   size_t frames_ok;
   size_t rx_junk_bytes;
   size_t invalid_lengths;
+  size_t truncated_frames;
   size_t invalid_checksum_payload;
   size_t invalid_checksum_frame;
   size_t invalid_command;
@@ -76,7 +81,7 @@ class Parser {
   Parser(Source source);
 
   const Counters &counters() const;
-  bool feed(uint8_t byte, Frame &frame);
+  bool feed(uint8_t byte, uint32_t now_ms, Frame &frame);
 
  private:
   enum class State : uint8_t {
@@ -92,6 +97,7 @@ class Parser {
   Source source_;
   Counters counters_{};
   State state_ = State::WAIT_AA;
+  uint32_t last_byte_ms_ = 0;
   uint8_t length_expected_;
   uint8_t length_current_;
   std::array<uint8_t, _details::FRAME_MAX_LENGTH - _details::FRAME_PREAMBLE_LENGTH> body_;

@@ -7,7 +7,7 @@ esphome:
 
 switch:
   - platform: gpio
-    name: "Filter power"
+    name: ${waterdrop_filter_power_name}
     pin: GPIO1
     id: filter_power
     inverted: true

@@ -36,6 +36,7 @@ class Filter {
   void set_sensors(Sensors sensors);
   void set_total_life(uint16_t total_life);
   void set_used_life(uint16_t used_life);
+  bool needs_replacement() const;
 
  private:
   void publish_remaining_();

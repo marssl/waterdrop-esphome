@@ -1,16 +1,19 @@
+substitutions:
+  waterdrop_board: esp32-s3-tiny
+  waterdrop_filter_power_name: "净水器供电 Filter power"
+  waterdrop_valve_name: "进水阀 Inlet water valve"
+  waterdrop_faucet_name: "模拟打开龙头 Simulate open faucet"
+
 esphome:
   name: waterdrop-esphome
-  friendly_name: Waterdrop RO system
+  friendly_name: Waterdrop 净水器
+  min_version: 2026.11.3
   project:
     name: Tomasz Wasilczyk.waterdrop-esphome
     version: "1.0.0"
 
-esp32:
-  board: esp32-s3-devkitc1-n4r2 # Waveshare ESP32-S3-Tiny
-  framework:
-    type: esp-idf
-
 packages:
+  board: !include boards/${waterdrop_board}.yaml
   powerctrl: !include powerctrl.yaml
   serial: !include serial.yaml
   status: !include status.yaml

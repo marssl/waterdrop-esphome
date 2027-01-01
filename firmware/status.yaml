@@ -1,15 +1,15 @@
 substitutions:
-  status_led_brightness: 20%
+  status_led_brightness: 5%
 
 light:
   - platform: esp32_rmt_led_strip
     id: status_led
-    name: "Status LED"
+    name: "LED2 状态灯 Status LED"
     disabled_by_default: true
     pin: GPIO38
     num_leds: 1
     chipset: ws2812
-    rgb_order: RGB
+    channel_colors: ${status_led_color_order}
     default_transition_length: 0s
     restore_mode: ALWAYS_OFF
     icon: "mdi:led-variant-on"
@@ -18,35 +18,27 @@ script:
   - id: update_status_led
     mode: restart
     parameters:
-      boot_stage: int
+      color: int
     then:
       - light.turn_on:
           id: status_led
           brightness: ${status_led_brightness}
-          red: !lambda 'return boot_stage == 3 ? 0.0f : 1.0f;'
-          green: !lambda 'return boot_stage == 1 ? 0.0f : (boot_stage == 2 ? 0.6f : 1.0f);'
-          blue: 0%
+          red: !lambda 'return ((color >> 16) & 0xFF) / 255.0f;'
+          green: !lambda 'return ((color >> 8) & 0xFF) / 255.0f;'
+          blue: !lambda 'return (color & 0xFF) / 255.0f;'
 
-esphome:
-  on_boot:
-    - priority: 798 # HARDWARE - 2
-      then:
-        - script.execute:
-            id: update_status_led
-            boot_stage: 1
-
-    - priority: -10000 # LATE * 100
-      then:
-        - script.execute:
-            id: update_status_led
-            boot_stage: 2
-
-wifi:
-  on_connect:
-    - script.execute:
-        id: update_status_led
-        boot_stage: 3
-  on_disconnect:
-    - script.execute:
-        id: update_status_led
-        boot_stage: 2
+interval:
+  - interval: 250ms
+    then:
+      - lambda: |-
+          static int last_color = -1;
+          const auto *ro = id(waterdrop_ro);
+          const int color = esphome::waterdrop_serial::ro::status_led_color(
+              ro->has_fault(), id(inlet_water_valve).is_fully_closed() ||
+                  id(inlet_water_valve).current_operation == valve::VALVE_OPERATION_CLOSING,
+              ro->has_filter_warning(), id(filter_power).state && ro->is_running(),
+              wifi::global_wifi_component->is_connected());
+          if (color != last_color) {
+            last_color = color;
+            id(update_status_led).execute(color);
+          }
